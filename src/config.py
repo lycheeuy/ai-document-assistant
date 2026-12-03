@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     ocr_language: str = Field(default="eng")
     tesseract_cmd: Optional[str] = Field(default=DEFAULT_TESSERACT_CMD)
 
+    # Chunking settings
+    chunk_size: int = Field(default=1000, ge=1)
+    chunk_overlap: int = Field(default=150, ge=0)
+
     @field_validator("log_level")
     @classmethod
     def _validate_log_level(cls, value: str) -> str:
@@ -80,6 +84,11 @@ class Settings(BaseSettings):
             self.upload_dir = self.data_dir / "uploads"
         if "processed_dir" not in self.model_fields_set:
             self.processed_dir = self.data_dir / "processed"
+        if self.chunk_overlap >= self.chunk_size:
+            raise ValueError(
+                f"chunk_overlap ({self.chunk_overlap}) must be smaller than "
+                f"chunk_size ({self.chunk_size})."
+            )
         return self
 
     @property
