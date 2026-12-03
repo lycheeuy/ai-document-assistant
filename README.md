@@ -11,6 +11,7 @@ Phase 1 foundation for a document-grounded RAG assistant: PDF upload validation,
 - **`src/ingestion/extractor.py`**: `PDFExtractor` extracting digital text via PyMuPDF, falling back to OCR when extracted text is below `OCR_MIN_TEXT_CHARS`, and deduplicating overlapping digital/OCR text.
 - **`src/ingestion/cleaner.py`**: Whitespace and hyphenation normalization while preserving numbers, currency symbols, units, and dates.
 - **`src/ingestion/service.py`**: `IngestionService` orchestrating validation and extraction with per-file error isolation and sanitized UI error messages.
+- **`src/chunking/splitter.py` & `src/chunking/service.py`**: Phase 2A `RecursiveCharacterSplitter` and `ChunkingService` splitting extracted pages independently into `DocumentChunk` objects with deterministic IDs and page-level provenance.
 - **`src/logging_config.py`**: Idempotent structured JSON logging (`JsonFormatter`, `configure_logging`) compatible with Streamlit and pytest.
 - **`app.py`**: Minimal Streamlit UI for uploading PDFs and inspecting page-level extraction results.
 
@@ -82,6 +83,14 @@ Copy `.env.example` to `.env` and adjust as needed:
 | `OCR_DPI` | `200` | Rendering DPI for OCR page rasterization (`72`–`600`) |
 | `OCR_LANGUAGE` | `eng` | Tesseract language code(s), `+`-separated |
 | `TESSERACT_CMD` | `C:\Program Files\Tesseract-OCR\tesseract.exe` | Path to `tesseract` executable |
+| `CHUNK_SIZE` | `1000` | Target maximum chunk size in characters (`>= 1`) |
+| `CHUNK_OVERLAP` | `150` | Character overlap between adjacent chunks (`>= 0`, `< CHUNK_SIZE`) |
+
+## Document Chunking (Phase 2A)
+
+- **What chunking is**: Document chunking splits long extracted page text into smaller, self-contained `DocumentChunk` units while preserving document ID, filename, 1-based `page_number`, `chunk_index`, and extraction metadata.
+- **Why chunking is needed in RAG**: Full PDF pages or documents are often too large and noisy for embedding models and LLM context windows. Smaller chunks improve retrieval precision so relevant passages (and exact page citations) can be surfaced without diluting semantic similarity.
+- **Chunk size and overlap**: `RecursiveCharacterSplitter` splits text hierarchically—preferring paragraph (`\n\n`), line (`\n`), sentence (`. `, `? `, `! `), whitespace (` `), and finally character boundaries—without mixing text across different PDF pages. `CHUNK_SIZE` (default `1000` characters) caps chunk length, while `CHUNK_OVERLAP` (default `150` characters) repeats trailing context from the previous chunk at the start of the next chunk so sentences or facts near a boundary are not severed.
 
 ## Running the Streamlit Application
 
@@ -102,6 +111,12 @@ Run unit tests (independent of Tesseract installation):
 
 ```powershell
 pytest -m "not integration"
+```
+
+Run chunking tests only:
+
+```powershell
+pytest tests/test_chunking.py
 ```
 
 Run the full test suite (including optional real Tesseract integration tests, which skip automatically if Tesseract or language data is unavailable):

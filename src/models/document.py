@@ -2,9 +2,9 @@
 
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Optional
+from typing import Any, Optional
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class IngestionStatus(str, Enum):
@@ -130,3 +130,34 @@ class BatchIngestionResult(BaseModel):
                 f"processed results count ({actual_processed})."
             )
         return self
+
+
+def build_chunk_id(document_id: str, page_number: int, chunk_index: int) -> str:
+    """Build a deterministic chunk identifier from document, page, and chunk position."""
+    return f"{document_id}_p{page_number}_c{chunk_index}"
+
+
+class DocumentChunk(BaseModel):
+    """A text chunk derived from a single PDF page with traceable provenance."""
+
+    chunk_id: str
+    document_id: str
+    filename: str
+    page_number: int = Field(ge=1)
+    chunk_index: int = Field(ge=0)
+    text: str
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("chunk_id", "document_id", "filename")
+    @classmethod
+    def _validate_non_empty_identifier(cls, value: str) -> str:
+        if not value or not value.strip():
+            raise ValueError("Identifier fields must not be empty or whitespace-only.")
+        return value.strip()
+
+    @field_validator("text")
+    @classmethod
+    def _validate_non_empty_text(cls, value: str) -> str:
+        if not value or not value.strip():
+            raise ValueError("Chunk text must not be empty or whitespace-only.")
+        return value

@@ -35,3 +35,7 @@ class ExtractionError(DocumentAssistantError):
 
 class OCRError(DocumentAssistantError):
     """Raised when OCR execution fails."""
+
+
+class ChunkingError(DocumentAssistantError):
+    """Raised when document chunking configuration or processing fails."""
